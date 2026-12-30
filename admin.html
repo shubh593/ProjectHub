@@ -39,17 +39,27 @@
         Only users with an authorized <code>admin</code> role in Supabase <code>profiles</code> can manage projects, payments, team members, and site content.
       </p>
       <div id="adminGateAlert" class="alert-banner hidden"></div>
-      <form id="adminLoginForm">
+      <form id="adminLoginForm" novalidate>
         <div class="form-group">
           <label class="form-label" for="adminEmail">Admin Email</label>
-          <input type="email" id="adminEmail" class="form-control" required />
+          <input type="email" id="adminEmail" class="form-control" placeholder="admin@example.com" autocomplete="username" required />
         </div>
         <div class="form-group">
           <label class="form-label" for="adminPassword">Password</label>
-          <input type="password" id="adminPassword" class="form-control" required />
+          <div class="password-field-wrap" style="position:relative;">
+            <input type="password" id="adminPassword" class="form-control" placeholder="Enter admin password" autocomplete="current-password" required style="padding-right:42px;" />
+            <button type="button" class="password-toggle-btn" data-toggle-target="adminPassword" aria-label="Toggle password visibility" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--secondary-text);cursor:pointer;">
+              <i class="fa-regular fa-eye"></i>
+            </button>
+          </div>
         </div>
-        <button type="submit" class="btn btn-primary btn-block">Sign In to Admin Dashboard</button>
+        <button type="submit" class="btn btn-primary btn-block" id="adminLoginSubmitBtn">
+          <i class="fa-solid fa-right-to-bracket"></i> Sign In to Admin Dashboard
+        </button>
       </form>
+      <p style="text-align:center;margin-top:16px;font-size:0.88rem;color:var(--secondary-text);">
+        Not an admin? <a href="login.html" style="color:var(--primary-purple);font-weight:600;">Go to Student Login</a>
+      </p>
     </div>
   </div>
 

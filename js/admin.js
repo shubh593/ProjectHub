@@ -15,6 +15,31 @@ let adminCache = {
   faqs: []
 };
 
+async function fetchAllRows(table, { select = "*", orderBy = "created_at", ascending = false, maxRows = 5000 } = {}) {
+  const supabase = window.ProjectHub.supabase;
+  const pageSize = 1000;
+  let rows = [];
+  let from = 0;
+
+  while (from < maxRows) {
+    let query = supabase.from(table).select(select);
+    if (orderBy) {
+      query = query.order(orderBy, { ascending });
+    }
+    const { data, error } = await query.range(from, from + pageSize - 1);
+    if (error) {
+      console.error(`Failed loading ${table}:`, error);
+      break;
+    }
+    if (!data || data.length === 0) break;
+    rows = rows.concat(data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+
+  return rows;
+}
+
 async function verifyAdminAccess() {
   const gate = document.getElementById("adminLoginGate");
   const workspace = document.getElementById("adminWorkspace");
@@ -30,6 +55,15 @@ async function verifyAdminAccess() {
 
   const { user, profile } = await window.ProjectHubAuth.getCurrentSessionAndProfile();
   if (user && profile?.role === "admin") {
+    if (profile.account_status === "suspended") {
+      alertBox.className = "alert-banner alert-danger";
+      alertBox.innerHTML = '<span>This admin account is currently suspended.</span>';
+      alertBox.classList.remove("hidden");
+      gate.classList.remove("hidden");
+      workspace.classList.add("hidden");
+      return false;
+    }
+    alertBox.classList.add("hidden");
     gate.classList.add("hidden");
     workspace.classList.remove("hidden");
     logoutBtn.classList.remove("hidden");
@@ -38,9 +72,26 @@ async function verifyAdminAccess() {
   }
 
   if (user && profile?.role !== "admin") {
+    const emailSafe = window.ProjectHub.escapeHtml(user.email || "");
     alertBox.className = "alert-banner alert-danger";
-    alertBox.textContent = "Access Denied: Signed-in account does not have admin privileges.";
+    alertBox.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:8px;width:100%;">
+        <span><strong>Access Denied:</strong> Signed in as <code>${emailSafe}</code>, which does not have <code>admin</code> privileges.</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="adminSwitchAccountBtn" style="align-self:flex-start;">
+          <i class="fa-solid fa-right-from-bracket"></i> Sign Out &amp; Switch Account
+        </button>
+      </div>
+    `;
     alertBox.classList.remove("hidden");
+    document.getElementById("adminSwitchAccountBtn")?.addEventListener("click", async () => {
+      await window.ProjectHub.supabase.auth.signOut();
+      alertBox.classList.add("hidden");
+      logoutBtn.classList.add("hidden");
+      window.ProjectHub.showToast("Signed out. Please log in with an admin account.", "info");
+    });
+  } else {
+    alertBox.classList.add("hidden");
+    logoutBtn.classList.add("hidden");
   }
 
   gate.classList.remove("hidden");
@@ -57,30 +108,32 @@ function switchAdminSection(sectionId) {
 async function loadAllAdminData() {
   const { supabase, escapeHtml, formatINR, formatDate } = window.ProjectHub;
 
-  const [studentsRes, projectsRes, catsRes, reqsRes, ordersRes, paysRes, teamRes, msgsRes, faqsRes, contentRes] =
+  const [students, projects, categories, customRequests, orders, payments, team, messages, faqs, contentRows] =
     await Promise.all([
-      supabase.from("profiles").select("*").order("created_at", { ascending: false }).limit(200),
-      supabase.from("projects").select("*").order("created_at", { ascending: false }).limit(200),
-      supabase.from("project_categories").select("*").order("display_order", { ascending: true }).limit(100),
-      supabase.from("custom_requests").select("*").order("created_at", { ascending: false }).limit(200),
-      supabase.from("orders").select("*, profiles(full_name, email), projects(title)").order("created_at", { ascending: false }).limit(200),
-      supabase.from("payments").select("*, profiles(full_name, email)").order("created_at", { ascending: false }).limit(200),
-      supabase.from("team_members").select("*").order("display_order", { ascending: true }).limit(100),
-      supabase.from("contact_messages").select("*").order("created_at", { ascending: false }).limit(200),
-      supabase.from("faqs").select("*").order("display_order", { ascending: true }).limit(100),
-      supabase.from("site_content").select("*").limit(100)
+      fetchAllRows("profiles", { orderBy: "created_at", ascending: false, maxRows: 5000 }),
+      fetchAllRows("projects", { orderBy: "created_at", ascending: false, maxRows: 5000 }),
+      fetchAllRows("project_categories", { orderBy: "display_order", ascending: true, maxRows: 500 }),
+      fetchAllRows("custom_requests", { orderBy: "created_at", ascending: false, maxRows: 5000 }),
+      fetchAllRows("orders", { select: "*, profiles(full_name, email), projects(title)", orderBy: "created_at", ascending: false, maxRows: 5000 }),
+      fetchAllRows("payments", { select: "*, profiles(full_name, email)", orderBy: "created_at", ascending: false, maxRows: 5000 }),
+      fetchAllRows("team_members", { orderBy: "display_order", ascending: true, maxRows: 500 }),
+      fetchAllRows("contact_messages", { orderBy: "created_at", ascending: false, maxRows: 5000 }),
+      fetchAllRows("faqs", { orderBy: "display_order", ascending: true, maxRows: 500 }),
+      fetchAllRows("site_content", { orderBy: "key", ascending: true, maxRows: 500 })
     ]);
 
+  const contentRes = { data: contentRows };
+
   adminCache = {
-    students: studentsRes.data || [],
-    projects: projectsRes.data || [],
-    categories: catsRes.data || [],
-    customRequests: reqsRes.data || [],
-    orders: ordersRes.data || [],
-    payments: paysRes.data || [],
-    team: teamRes.data || [],
-    messages: msgsRes.data || [],
-    faqs: faqsRes.data || []
+    students,
+    projects,
+    categories,
+    customRequests,
+    orders,
+    payments,
+    team,
+    messages,
+    faqs
   };
 
   // 1. Overview Stats (Actual counts only - 0 if empty)
@@ -293,14 +346,39 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("adminLoginForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!window.ProjectHub.ensureSupabaseReady()) return;
+
     const email = document.getElementById("adminEmail").value.trim();
     const password = document.getElementById("adminPassword").value;
-    const { error } = await window.ProjectHub.supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      window.ProjectHub.showToast(error.message, "error");
+    const alertBox = document.getElementById("adminGateAlert");
+    const submitBtn = document.getElementById("adminLoginSubmitBtn");
+
+    if (!email || !password) {
+      alertBox.className = "alert-banner alert-warning";
+      alertBox.textContent = "Please enter both your admin email and password.";
+      alertBox.classList.remove("hidden");
       return;
     }
-    await verifyAdminAccess();
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px;"></span> Verifying Admin Access...';
+    }
+
+    try {
+      const { error } = await window.ProjectHub.supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await verifyAdminAccess();
+    } catch (err) {
+      alertBox.className = "alert-banner alert-danger";
+      alertBox.textContent = err.message || "Invalid admin credentials.";
+      alertBox.classList.remove("hidden");
+      window.ProjectHub.showToast(err.message || "Admin login failed.", "error");
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> Sign In to Admin Dashboard';
+      }
+    }
   });
 
   document.getElementById("adminLogoutBtn")?.addEventListener("click", () => window.ProjectHubAuth.logoutUser());

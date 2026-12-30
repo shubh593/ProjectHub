@@ -11,7 +11,6 @@ const DEFAULT_CATEGORIES = [
   { name: "Python Development", icon_class: "fa-brands fa-python" },
   { name: "Java Development", icon_class: "fa-brands fa-java" },
   { name: "Deep Learning", icon_class: "fa-solid fa-network-wired" },
-  { name: "IoT Development", icon_class: "fa-solid fa-microchip" },
   { name: "Cybersecurity", icon_class: "fa-solid fa-shield-halved" },
   { name: "Database Projects", icon_class: "fa-solid fa-database" },
   { name: "Cloud Computing", icon_class: "fa-solid fa-cloud" }

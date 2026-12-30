@@ -308,7 +308,7 @@ CREATE TABLE IF NOT EXISTS public.site_content (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Seed only the 12 category definitions (no projects, no team members, no FAQs, no fake contacts)
+-- Seed the 11 active category definitions (no projects, no team members, no FAQs, no fake contacts)
 INSERT INTO public.project_categories (name, icon_class, display_order) VALUES
   ('Android Development', 'fa-brands fa-android', 1),
   ('Web Application Development', 'fa-solid fa-globe', 2),
@@ -318,10 +318,9 @@ INSERT INTO public.project_categories (name, icon_class, display_order) VALUES
   ('Python Development', 'fa-brands fa-python', 6),
   ('Java Development', 'fa-brands fa-java', 7),
   ('Deep Learning', 'fa-solid fa-network-wired', 8),
-  ('IoT Development', 'fa-solid fa-microchip', 9),
-  ('Cybersecurity', 'fa-solid fa-shield-halved', 10),
-  ('Database Projects', 'fa-solid fa-database', 11),
-  ('Cloud Computing', 'fa-solid fa-cloud', 12)
+  ('Cybersecurity', 'fa-solid fa-shield-halved', 9),
+  ('Database Projects', 'fa-solid fa-database', 10),
+  ('Cloud Computing', 'fa-solid fa-cloud', 11)
 ON CONFLICT (name) DO NOTHING;
 
 -- ============================================================================

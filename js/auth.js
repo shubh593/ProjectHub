@@ -307,11 +307,59 @@ function initLoginPage() {
   });
 }
 
+async function signInWithGoogle(btnEl, alertEl) {
+  if (!window.ProjectHub.ensureSupabaseReady()) return;
+  const params = new URLSearchParams(window.location.search);
+  const nextPage = params.get("redirect") || "dashboard.html";
+  const safeNext = nextPage.startsWith("/") ? nextPage : `/${nextPage}`;
+  const redirectTo = `${window.location.origin}${safeNext}`;
+
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.dataset.origHtml = btnEl.innerHTML;
+    btnEl.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px;"></span> Connecting to Google...';
+  }
+
+  try {
+    const { error } = await window.ProjectHub.supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo,
+        queryParams: {
+          access_type: "offline",
+          prompt: "select_account"
+        }
+      }
+    });
+    if (error) throw error;
+  } catch (err) {
+    showInlineAlert(
+      alertEl,
+      err.message || "Google Sign-In is not enabled yet in Supabase Auth. Please enable Google provider in Supabase Dashboard -> Authentication -> Providers.",
+      "danger"
+    );
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = btnEl.dataset.origHtml || "Continue with Google";
+    }
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   initPasswordToggles();
   syncHeaderAuthUI();
   initRegisterPage();
   initLoginPage();
+
+  const googleLoginBtn = document.getElementById("googleLoginBtn");
+  googleLoginBtn?.addEventListener("click", () => {
+    signInWithGoogle(googleLoginBtn, document.getElementById("loginAlertBox"));
+  });
+
+  const googleRegisterBtn = document.getElementById("googleRegisterBtn");
+  googleRegisterBtn?.addEventListener("click", () => {
+    signInWithGoogle(googleRegisterBtn, document.getElementById("registerAlertBox"));
+  });
 
   const headerLogoutBtn = document.getElementById("headerLogoutBtn");
   headerLogoutBtn?.addEventListener("click", logoutUser);
@@ -320,5 +368,6 @@ document.addEventListener("DOMContentLoaded", () => {
 window.ProjectHubAuth = {
   getCurrentSessionAndProfile,
   syncHeaderAuthUI,
-  logoutUser
+  logoutUser,
+  signInWithGoogle
 };
